@@ -112,7 +112,7 @@ tests/                      conftest / support / 六个用例文件（124 项）
 
 ### AC2：10 个并发请求抢 3 个容量，只成功 3 个
 
-- 实现：`app/services/booking.py:164 reserve_capacity()` 用条件更新 `UPDATE visit_slot SET booked_count = booked_count + 1 WHERE id = :id AND deleted_at IS NULL AND status = 'open' AND booked_count < capacity RETURNING booked_count`；`:242 create_booking()` 刻意让这条 UPDATE 成为事务里的**第一条 SQL**，把并发竞争收敛到数据库一行上，不做「先读后写」。
+- 实现：`app/services/booking.py:199 reserve_capacity()` 用条件更新 `UPDATE visit_slot SET booked_count = booked_count + 1 WHERE id = :id AND deleted_at IS NULL AND status = 'open' AND booked_count < capacity RETURNING booked_count`；`:277 create_booking()` 刻意让这条 UPDATE 成为事务里的**第一条 SQL**，把并发竞争收敛到数据库一行上，不做「先读后写」。
 - 测试：`tests/test_concurrency.py:56 test_ten_concurrent_requests_only_three_succeed`——`threading.Barrier(10)` + `ThreadPoolExecutor(max_workers=10)`，每个线程独立 Session/连接，断言成功 3、失败 7、`errors == []`、`booked_count == 3`、库中恰好 3 行且 `booking_no` 与成功集合一致；另有 `:146 test_reserve_capacity_is_atomic_at_sql_level`（直接压条件 UPDATE）、`:107 test_repeated_rounds_never_exceed_capacity`（3 轮各 6 线程抢 2 容量）、`:88 test_concurrent_booking_numbers_are_unique`（20 线程取号不重复）、`:136 test_sequential_fourth_booking_is_rejected`。
 - 证据：`docs/evidence/pytest-sqlite-verbose.txt` 与 `pytest-postgres16-verbose.txt` 中 5 条并发用例 PASSED（SQLite 与真 PG 各跑一遍）。
 - 并发语义差异见第 8 节。
